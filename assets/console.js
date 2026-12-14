@@ -4,6 +4,7 @@
 //   maison  : ses campagnes et leur entonnoir, en lecture
 //   palace  : ses membres et ses rencontres, en lecture
 import { $, call, cfg, clock, longDate, mountBrand, show } from "./kleis.js";
+import { artworkFiles, bannerFile, drawPreview, loadImage, logoFiles, readImage } from "./habillage.js";
 
 mountBrand();
 
@@ -78,11 +79,11 @@ async function load() {
   const admin = role === "admin";
   const [funnel, campaigns, palaces, hosts, scanners, maisons, destinations] = await Promise.all([
     sb.from("campaign_funnel").select("*"),
-    sb.from("campaigns").select("*, maisons(name), destinations(name), campaign_slots(*), zones(*)").order("created_at"),
+    sb.from("campaigns").select("*, maisons(name, logo_path), destinations(name), campaign_slots(*), zones(*)").order("created_at"),
     sb.from("palace_summary").select("*").order("name"),
     admin ? sb.from("palaces").select("id, slug") : { data: [] },
     admin ? sb.from("scanners").select("id, label, active, maisons(name)").order("created_at") : { data: [] },
-    sb.from("maisons").select("id, name, secteur").order("name"),
+    sb.from("maisons").select("id, name, secteur, logo_path").order("name"),
     sb.from("destinations").select("id, name").order("name"),
   ]);
   const failed = [funnel, campaigns, palaces, hosts, scanners, maisons, destinations].find((r) => r.error);
@@ -170,6 +171,67 @@ function renderCampaigns() {
   $("#campaigns").replaceChildren(...(cards.length ? cards : [h("p", { class: "empty" }, "Aucune campagne à afficher.")]));
 }
 
+// ---------- L'habillage de l'invitation : logo de la maison, visuel de la campagne
+
+const publicUrl = (path) => `${access.url}/storage/v1/object/public/visuels/${path}`;
+/** Ce que l'éditeur a en main : la bannière (image), si elle vient d'être choisie, et le logo de la maison. */
+let dress = { banner: null, fresh: false, logo: null };
+
+async function deposit(path, files) {
+  for (const file of files) {
+    const { error } = await sb.storage
+      .from("visuels")
+      .upload(`${path}/${file.name}`, file.blob, { contentType: file.type ?? "image/png", cacheControl: "31536000" });
+    if (error) throw new Error(error.message);
+  }
+}
+
+/** Compose le visuel d'une campagne, le dépose, et l'attache à la campagne. */
+async function dressCampaign(id, content, { fresh = false, bannerPath = null } = {}) {
+  const path = `campagnes/${id}/${Date.now()}`;
+  const files = await artworkFiles(content);
+  if (content.banner && fresh) {
+    const file = await bannerFile(content.banner);
+    await deposit(path, [file]);
+    bannerPath = `${path}/${file.name}`;
+  }
+  await deposit(path, files);
+  const { error } = await sb.from("campaigns").update({ artwork_path: path, banner_path: content.banner ? bannerPath : null }).eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
+const hours = (time) => String(time || "18:00").slice(0, 5).replace(/^0?(\d+):(\d+)$/, "$1 h $2");
+let drawing = 0;
+function refreshPreview() {
+  const turn = ++drawing;
+  setTimeout(() => {
+    if (turn !== drawing) return;
+    const maison = state.maisons.find((m) => m.id === form.maison_id.value);
+    drawPreview($("#card-preview"), {
+      content: {
+        banner: dress.banner,
+        title: form.name.value.trim() || "Titre de l'expérience",
+        place: form.place_name.value.trim(),
+        address: form.place_address.value.trim(),
+      },
+      maison: maison?.name ?? "",
+      logo: dress.logo,
+      until: hours(form.end_time.value),
+    }).catch(() => {});
+  }, 120);
+}
+
+/** Charge le logo déjà déposé de la maison choisie, pour l'aperçu. */
+async function showMaisonLogo() {
+  const maison = state.maisons.find((m) => m.id === form.maison_id.value);
+  dress.logo = null;
+  $("#logo-note").textContent = maison?.logo_path
+    ? "Un logo est en place pour cette maison. En choisir un autre le remplace, pour toutes ses campagnes."
+    : "Sombre sur fond transparent de préférence. Il remplace le signe KLEIS en tête du pass et sur la notification, pour toutes les campagnes de cette maison.";
+  if (maison?.logo_path) dress.logo = await loadImage(`${publicUrl(maison.logo_path)}/primaryLogo@3x.png`).catch(() => null);
+  refreshPreview();
+}
+
 /** La vague en cours d'une campagne, si elle n'est pas refermée. */
 function waveOf(campaign) {
   return campaign.instant_until && new Date(campaign.instant_until) > new Date() && campaign.status === "active";
@@ -177,6 +239,19 @@ function waveOf(campaign) {
 
 /** « Déclencher maintenant » : la campagne s'ouvre sur-le-champ pour deux heures, et les invitations partent. */
 async function trigger(campaign) {
+  // Une campagne d'avant l'habillage n'a pas encore son visuel : on le compose avant d'inviter.
+  if (!campaign.artwork_path) {
+    try {
+      const banner = campaign.banner_path ? await loadImage(publicUrl(campaign.banner_path)) : null;
+      await dressCampaign(
+        campaign.id,
+        { banner, title: campaign.name, place: campaign.place_name ?? "", address: campaign.place_address ?? "" },
+        { bannerPath: campaign.banner_path },
+      );
+    } catch {
+      // Sans visuel, le pass garde son habillage par défaut : l'invitation part quand même.
+    }
+  }
   const { data, error } = await sb.rpc("kleis_declencher", { p_campaign: campaign.id, p_minutes: 120 });
   await load();
   if (error) return notice(error.message);
@@ -278,6 +353,54 @@ form.maison_id.addEventListener("change", () => {
 });
 $("#add-zone").addEventListener("click", () => $("#zones").append(zoneRow()));
 
+for (const name of ["name", "place_name", "place_address", "end_time"]) form[name].addEventListener("input", refreshPreview);
+form.maison_id.addEventListener("change", showMaisonLogo);
+
+$("#banner-file").addEventListener("change", async (event) => {
+  const file = event.target.files[0];
+  if (!file) return;
+  try {
+    dress.banner = await readImage(file);
+    dress.fresh = true;
+    $("#banner-remove").hidden = false;
+    refreshPreview();
+  } catch (e) {
+    event.target.value = "";
+    $("#campaign-error").textContent = e.message;
+  }
+});
+
+$("#banner-remove").addEventListener("click", () => {
+  dress.banner = null;
+  dress.fresh = false;
+  $("#banner-file").value = "";
+  $("#banner-remove").hidden = true;
+  refreshPreview();
+});
+
+// Le logo appartient à la maison : il est déposé tout de suite, sans attendre l'enregistrement de la campagne.
+$("#logo-file").addEventListener("change", async (event) => {
+  const file = event.target.files[0];
+  const maison = state.maisons.find((m) => m.id === form.maison_id.value);
+  if (!file || !maison) return;
+  $("#logo-note").textContent = "Un instant, le logo est préparé puis déposé.";
+  try {
+    const image = await readImage(file);
+    const path = `maisons/${maison.id}/${Date.now()}`;
+    await deposit(path, await logoFiles(image));
+    const { error } = await sb.from("maisons").update({ logo_path: path }).eq("id", maison.id);
+    if (error) throw new Error(error.message);
+    maison.logo_path = path;
+    dress.logo = image;
+    await sb.rpc("kleis_rhabiller", { p_maison: maison.id });
+    $("#logo-note").textContent = `Logo enregistré pour ${maison.name}. Il paraîtra sur ses prochaines invitations.`;
+    refreshPreview();
+  } catch (e) {
+    $("#logo-note").textContent = `Le logo n'a pas pu être déposé : ${e.message}`;
+  }
+  event.target.value = "";
+});
+
 // Recherche d'adresse (service public de géocodage, France). On tape, on choisit : le point exact suit.
 let searching = 0;
 form.place_address.addEventListener("input", () => {
@@ -363,7 +486,17 @@ function openEditor(campaign) {
   form.relevant_text.value = zones[0]?.relevant_text ?? "";
   $("#zones").replaceChildren(...zones.map(zoneRow));
   preview();
+  dress = { banner: null, fresh: false, logo: null };
+  $("#banner-file").value = $("#logo-file").value = "";
+  $("#banner-remove").hidden = !campaign?.banner_path;
   dialog.showModal();
+  showMaisonLogo();
+  if (campaign?.banner_path) {
+    loadImage(publicUrl(campaign.banner_path)).then((image) => {
+      if (editing === campaign && !dress.fresh && !$("#banner-remove").hidden) dress.banner = image;
+      refreshPreview();
+    }, () => {});
+  }
 }
 
 /** Lit les zones saisies. Lève une erreur lisible si une ligne est incomplète. */
@@ -448,6 +581,20 @@ form.addEventListener("submit", async (event) => {
   if (!error) {
     ({ error } = await sb.from("zones").delete().eq("campaign_id", id));
     if (!error && zones.length) ({ error } = await sb.from("zones").insert(zones.map((zone) => ({ ...zone, campaign_id: id, relevant_text: near }))));
+  }
+  if (!error) {
+    // Le visuel du pass est recomposé à chaque enregistrement : il porte le titre et le lieu.
+    try {
+      await dressCampaign(
+        id,
+        { banner: dress.banner, title: row.name, place: row.place_name ?? "", address: row.place_address ?? "" },
+        { fresh: dress.fresh, bannerPath: editing?.banner_path ?? null },
+      );
+      // Un pass qui montre déjà cette invitation reprend le nouveau visuel dans la minute.
+      await sb.rpc("kleis_rhabiller", { p_campaign: id });
+    } catch (e) {
+      error = { message: `La campagne est enregistrée, mais son visuel n'a pas pu être déposé : ${e.message}` };
+    }
   }
   button.disabled = false;
   if (error) {

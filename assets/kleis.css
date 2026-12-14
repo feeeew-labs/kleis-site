@@ -158,3 +158,9 @@ dialog h2 { font-weight: 200; font-size: 1.7rem; }
 .pill.live { background: var(--yes); color: var(--paper); border-color: var(--yes); }
 .suggest { display: grid; gap: 0.35rem; margin: -0.9rem 0 1.3rem; }
 .suggest button { text-align: left; color: var(--ink); }
+.dress { display: grid; grid-template-columns: 1fr 210px; gap: 1.6rem; align-items: start; margin-bottom: 1.3rem; }
+.dress input[type="file"] { font-size: 0.85rem; padding: 0.5rem 0; }
+.dress-preview { margin: 0; }
+.dress-preview canvas { display: block; width: 210px; height: auto; border-radius: 10px; box-shadow: 0 12px 32px rgba(14, 14, 12, 0.16); }
+.dress-preview figcaption { margin-top: 0.7rem; }
+@media (max-width: 640px) { .dress { grid-template-columns: 1fr; } }
