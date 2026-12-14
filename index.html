@@ -19,7 +19,10 @@
       <h1>Vous êtes invité à rejoindre le cercle.</h1>
       <p class="lede">Un pass discret, dans Cartes d'Apple. Il reste silencieux et ne se manifeste que lorsqu'une maison vous réserve une attention, pendant votre séjour.</p>
       <form id="form" novalidate>
-        <label class="field"><span>Votre prénom</span><input name="firstName" autocomplete="given-name" autocapitalize="words" maxlength="40" required></label>
+        <div class="pair">
+          <label class="field"><span>Prénom</span><input name="firstName" autocomplete="given-name" autocapitalize="words" maxlength="40" required></label>
+          <label class="field"><span>Nom</span><input name="lastName" autocomplete="family-name" autocapitalize="words" maxlength="40" required></label>
+        </div>
         <div class="pair">
           <label class="field"><span>Arrivée</span><input name="stayFrom" type="date" required></label>
           <label class="field"><span>Départ</span><input name="stayTo" type="date" required></label>
