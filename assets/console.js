@@ -1,0 +1,403 @@
+// Console de campagne. Elle lit et écrit directement dans la base, sous le compte de la personne connectée :
+// ce sont les règles d'accès de la base (RLS) qui décident de ce que chacun voit, pas cette page.
+//   admin   : tout, et peut créer, modifier, activer une campagne
+//   maison  : ses campagnes et leur entonnoir, en lecture
+//   palace  : ses membres et ses rencontres, en lecture
+import { $, call, cfg, longDate, mountBrand, show } from "./kleis.js";
+
+mountBrand();
+
+/** Petit constructeur d'éléments. Tout texte passe par des nœuds de texte : rien n'est interprété comme du HTML. */
+function h(tag, attrs = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [key, value] of Object.entries(attrs)) {
+    if (value === false || value == null) continue;
+    if (key === "class") el.className = value;
+    else if (key.startsWith("on")) el.addEventListener(key.slice(2), value);
+    else el.setAttribute(key, value === true ? "" : value);
+  }
+  el.append(...kids.flat().filter((kid) => kid != null && kid !== false));
+  return el;
+}
+
+const STATUS = { draft: "Brouillon", active: "En cours", paused: "En pause", ended: "Terminée" };
+const DAYS = [[1, "L", "lun."], [2, "M", "mar."], [3, "M", "mer."], [4, "J", "jeu."], [5, "V", "ven."], [6, "S", "sam."], [0, "D", "dim."]];
+const SAMPLE_NAME = "Camille";
+const DEFAULT_NEAR = "Une attention vous attend à deux pas.";
+
+const hour = (time) => {
+  const [hh, mm] = String(time).split(":");
+  return `${Number(hh)} h ${mm}`;
+};
+const rate = (part, whole) => (whole > 0 ? `${Math.round((part / whole) * 100)} %` : "");
+const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
+
+let sb = null;
+let role = null;
+let editing = null;
+let state = { campaigns: [], funnel: new Map(), palaces: [], hosts: [], scanners: [], maisons: [], destinations: [] };
+
+// ---------- Connexion
+
+async function enter(session) {
+  $("#email").textContent = session.user.email ?? "";
+  $("#who").hidden = false;
+  const { data: me } = await sb.from("staff").select("role").eq("user_id", session.user.id).maybeSingle();
+  if (!me) return show("denied");
+  role = me.role;
+  await load();
+  show("board");
+}
+
+$("#login").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const button = form.querySelector("button");
+  $("#login-error").textContent = "";
+  button.disabled = true;
+  const { data, error } = await sb.auth.signInWithPassword({ email: form.email.value.trim(), password: form.password.value });
+  button.disabled = false;
+  form.password.value = "";
+  if (error || !data.session) {
+    $("#login-error").textContent = "Adresse ou mot de passe incorrect.";
+    return;
+  }
+  await enter(data.session);
+});
+
+$("#logout").addEventListener("click", async () => {
+  await sb.auth.signOut();
+  role = null;
+  $("#who").hidden = true;
+  show("login");
+});
+
+// ---------- Lecture
+
+async function load() {
+  const admin = role === "admin";
+  const [funnel, campaigns, palaces, hosts, scanners, maisons, destinations] = await Promise.all([
+    sb.from("campaign_funnel").select("*"),
+    sb.from("campaigns").select("*, maisons(name), destinations(name), campaign_slots(*), zones(*)").order("created_at"),
+    sb.from("palace_summary").select("*").order("name"),
+    admin ? sb.from("palaces").select("id, slug") : { data: [] },
+    admin ? sb.from("scanners").select("id, label, active, maisons(name)").order("created_at") : { data: [] },
+    sb.from("maisons").select("id, name, secteur").order("name"),
+    sb.from("destinations").select("id, name").order("name"),
+  ]);
+  const failed = [funnel, campaigns, palaces, hosts, scanners, maisons, destinations].find((r) => r.error);
+  notice(failed ? `Les données n'ont pas pu être lues : ${failed.error.message}` : "");
+
+  state = {
+    campaigns: campaigns.data ?? [],
+    funnel: new Map((funnel.data ?? []).map((row) => [row.campaign_id, row])),
+    palaces: palaces.data ?? [],
+    hosts: hosts.data ?? [],
+    scanners: scanners.data ?? [],
+    maisons: maisons.data ?? [],
+    destinations: destinations.data ?? [],
+  };
+  $("#new").hidden = !admin;
+  $("#scanners-section").hidden = !admin;
+  renderCampaigns();
+  renderPalaces();
+  if (admin) renderScanners();
+}
+
+function notice(text) {
+  $("#banner").textContent = text;
+  $("#banner").hidden = !text;
+}
+
+// ---------- Campagnes
+
+function slotText(slot) {
+  const days = slot.weekdays ?? [];
+  const when = days.length === 7 ? "tous les jours" : DAYS.filter(([d]) => days.includes(d)).map(([, , name]) => name).join(" ");
+  return `${when}, ${hour(slot.start_time)} à ${hour(slot.end_time)}`;
+}
+
+function renderCampaigns() {
+  const admin = role === "admin";
+  const cards = state.campaigns.map((c) => {
+    const f = state.funnel.get(c.id) ?? { emises: 0, remises: 0, ouvertes: 0, honorees: 0 };
+    const step = (count, label, hint) => {
+      const el = h("div", {}, h("b", {}, String(count)), h("span", {}, label), h("i", {}, hint));
+      el.style.setProperty("--w", f.emises > 0 ? `${Math.round((count / f.emises) * 100)}%` : "0%");
+      return el;
+    };
+    const stock = c.stock_total == null ? null : `stock ${c.stock_used} / ${c.stock_total}`;
+    const meta = [
+      `Du ${longDate(c.date_from)} au ${longDate(c.date_to)}`,
+      ...(c.campaign_slots ?? []).map(slotText),
+      plural((c.zones ?? []).length, "zone", "zones"),
+      stock,
+    ].filter(Boolean);
+
+    return h(
+      "article",
+      { class: "card campaign" },
+      h(
+        "header",
+        {},
+        h("div", {}, h("h3", {}, c.name), h("p", { class: "note" }, [c.maisons?.name, c.destinations?.name, c.season].filter(Boolean).join(" · "))),
+        h("span", { class: `pill ${c.status}` }, STATUS[c.status] ?? c.status),
+      ),
+      h("p", { class: "quote" }, c.message.replaceAll("{prenom}", SAMPLE_NAME)),
+      h(
+        "div",
+        { class: "funnel" },
+        step(f.emises, "Émises", c.max_invitations == null ? "" : `plafond ${c.max_invitations}`),
+        step(f.remises, "Remises", rate(f.remises, f.emises)),
+        step(f.ouvertes, "Ouvertes", rate(f.ouvertes, f.remises)),
+        step(f.honorees, "Honorées", rate(f.honorees, f.emises)),
+      ),
+      h("p", { class: "meta" }, meta.join(" · ")),
+      admin &&
+        h(
+          "div",
+          { class: "actions" },
+          c.status !== "ended" &&
+            h("button", { class: "btn small", type: "button", onclick: () => toggle(c) }, c.status === "active" ? "Mettre en pause" : "Activer"),
+          h("button", { class: "btn small ghost", type: "button", onclick: () => openEditor(c) }, "Modifier"),
+        ),
+    );
+  });
+  $("#campaigns").replaceChildren(...(cards.length ? cards : [h("p", { class: "empty" }, "Aucune campagne à afficher.")]));
+}
+
+async function toggle(campaign) {
+  const { error } = await sb.from("campaigns").update({ status: campaign.status === "active" ? "paused" : "active" }).eq("id", campaign.id);
+  await load();
+  if (error) notice(error.message);
+}
+
+// ---------- Maisons d'accueil et postes
+
+function copyButton(label, url) {
+  const button = h("button", { class: "link", type: "button" }, label);
+  button.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      button.textContent = "Lien copié";
+    } catch {
+      button.replaceWith(h("a", { href: url }, url));
+    }
+  });
+  return button;
+}
+
+function table(head, rows) {
+  if (!rows.length) return h("p", { class: "empty" }, "Rien à afficher pour l'instant.");
+  return h(
+    "table",
+    { class: "list" },
+    h("thead", {}, h("tr", {}, head.map(([label, cls]) => h("th", { class: cls }, label)))),
+    h("tbody", {}, rows.map((cells) => h("tr", {}, cells.map((cell, i) => h("td", { class: head[i][1] }, cell))))),
+  );
+}
+
+function renderPalaces() {
+  const slugs = new Map(state.hosts.map((p) => [p.id, p.slug]));
+  const head = [["Maison d'accueil"], ["Membres", "num"], ["Rencontres", "num"], ...(role === "admin" ? [["Adhésion"]] : [])];
+  const rows = state.palaces.map((p) => [
+    p.name,
+    String(p.membres),
+    String(p.rencontres),
+    ...(role === "admin"
+      ? [slugs.has(p.palace_id) ? copyButton("Copier le lien d'adhésion", new URL(`./?p=${encodeURIComponent(slugs.get(p.palace_id))}`, location.href).href) : ""]
+      : []),
+  ]);
+  $("#palaces").replaceChildren(table(head, rows));
+}
+
+function renderScanners() {
+  const rows = state.scanners.map((s) => [
+    s.label,
+    s.maisons?.name ?? "",
+    s.active ? "Ouvert" : "Fermé",
+    copyButton("Copier le lien du poste", new URL(`scan.html?poste=${s.id}`, location.href).href),
+  ]);
+  $("#scanners").replaceChildren(table([["Poste"], ["Maison"], ["État"], ["Lien"]], rows));
+}
+
+// ---------- Éditeur de campagne
+
+const form = $("#campaign");
+const dialog = $("#editor");
+
+function field(label, attrs) {
+  return h("label", { class: "field" }, h("span", {}, label), h("input", attrs));
+}
+
+function zoneRow(zone = {}) {
+  const row = h(
+    "div",
+    { class: "zone" },
+    field("Nom", { name: "zone_name", value: zone.name ?? "", maxlength: 60 }),
+    field("Latitude", { name: "zone_lat", value: zone.latitude ?? "", inputmode: "decimal" }),
+    field("Longitude", { name: "zone_lng", value: zone.longitude ?? "", inputmode: "decimal" }),
+    field("Rayon (m)", { name: "zone_radius", value: zone.radius_m ?? 100, type: "number", min: 10, max: 2000 }),
+    h("button", { class: "link", type: "button", onclick: () => row.remove() }, "Retirer"),
+  );
+  return row;
+}
+
+function preview() {
+  const text = form.message.value;
+  $("#message-count").textContent = `${text.length} / 140`;
+  $("#message-preview").textContent = text ? `Sur le pass : « ${text.replaceAll("{prenom}", SAMPLE_NAME)} »` : "";
+}
+form.message.addEventListener("input", preview);
+form.maison_id.addEventListener("change", () => {
+  const maison = state.maisons.find((m) => m.id === form.maison_id.value);
+  if (maison && !editing) form.secteur.value = maison.secteur;
+});
+$("#add-zone").addEventListener("click", () => $("#zones").append(zoneRow()));
+$("#cancel").addEventListener("click", () => dialog.close());
+$("#new").addEventListener("click", () => openEditor(null));
+
+function openEditor(campaign) {
+  editing = campaign;
+  form.reset();
+  $("#campaign-error").textContent = "";
+  $("#editor-title").textContent = campaign ? campaign.name : "Nouvelle campagne";
+  form.maison_id.replaceChildren(...state.maisons.map((m) => h("option", { value: m.id }, m.name)));
+  form.destination_id.replaceChildren(...state.destinations.map((d) => h("option", { value: d.id }, d.name)));
+
+  const slots = campaign?.campaign_slots ?? [];
+  const slot = slots[0] ?? { weekdays: [0, 1, 2, 3, 4, 5, 6], start_time: "15:30", end_time: "18:00" };
+  const manySlots = slots.length > 1;
+  $("#slot-note").hidden = !manySlots;
+  $("#slot-fields").hidden = manySlots;
+  form.start_time.disabled = form.end_time.disabled = manySlots;
+  $("#days").replaceChildren(
+    ...DAYS.map(([value, letter, name]) =>
+      h("label", { title: name }, h("input", { type: "checkbox", name: "weekday", value, checked: slot.weekdays.includes(value) }), h("span", {}, letter)),
+    ),
+  );
+
+  if (campaign) {
+    for (const key of ["name", "maison_id", "destination_id", "secteur", "season", "offer", "message", "date_from", "date_to"]) {
+      form[key].value = campaign[key] ?? "";
+    }
+    form.stock_total.value = campaign.stock_total ?? "";
+    form.max_invitations.value = campaign.max_invitations ?? "";
+  } else if (state.maisons[0]) {
+    form.secteur.value = state.maisons[0].secteur;
+  }
+  form.start_time.value = String(slot.start_time).slice(0, 5);
+  form.end_time.value = String(slot.end_time).slice(0, 5);
+  const zones = campaign?.zones ?? [];
+  form.relevant_text.value = zones[0]?.relevant_text ?? "";
+  $("#zones").replaceChildren(...zones.map(zoneRow));
+  preview();
+  dialog.showModal();
+}
+
+/** Lit les zones saisies. Lève une erreur lisible si une ligne est incomplète. */
+function readZones() {
+  const number = (input) => Number(String(input.value).trim().replace(",", "."));
+  const zones = [];
+  for (const row of $("#zones").children) {
+    const [name, lat, lng, radius] = row.querySelectorAll("input");
+    if (!name.value.trim() && !lat.value.trim() && !lng.value.trim()) continue;
+    const zone = { name: name.value.trim(), latitude: number(lat), longitude: number(lng), radius_m: Math.round(number(radius)) };
+    const valid =
+      zone.name && lat.value.trim() && lng.value.trim() &&
+      Math.abs(zone.latitude) <= 90 && Math.abs(zone.longitude) <= 180 && zone.radius_m >= 10 && zone.radius_m <= 2000;
+    if (!valid) throw new Error(`Vérifiez la zone « ${zone.name || "sans nom"} » : nom, latitude, longitude, rayon de 10 à 2000 m.`);
+    zones.push(zone);
+  }
+  return zones;
+}
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const fail = (text) => {
+    $("#campaign-error").textContent = text;
+  };
+  fail("");
+
+  const missing = [...form.querySelectorAll("[required]")].find((el) => !el.disabled && !el.value.trim());
+  if (missing) {
+    missing.focus();
+    return fail("Renseignez tous les champs de la campagne.");
+  }
+  if (form.message.value.trim().length < 10) return fail("Le message compte 10 à 140 caractères.");
+  if (form.date_to.value < form.date_from.value) return fail("La date de fin précède la date de début.");
+  const optional = (input) => (input.value.trim() === "" ? null : Math.max(0, Math.round(Number(input.value))));
+
+  let zones;
+  try {
+    zones = readZones();
+  } catch (error) {
+    return fail(error.message);
+  }
+  const weekdays = [...form.querySelectorAll('[name="weekday"]:checked')].map((box) => Number(box.value));
+  const manySlots = (editing?.campaign_slots ?? []).length > 1;
+  if (!manySlots && !weekdays.length) return fail("Choisissez au moins un jour.");
+  if (!manySlots && form.end_time.value <= form.start_time.value) return fail("L'heure de fin précède l'heure de début.");
+  const near = form.relevant_text.value.trim() || DEFAULT_NEAR;
+  if (zones.length && near.length < 3) return fail("Le texte à l'approche est trop court.");
+
+  const row = {
+    name: form.name.value.trim(),
+    maison_id: form.maison_id.value,
+    destination_id: form.destination_id.value,
+    secteur: form.secteur.value.trim(),
+    season: form.season.value.trim(),
+    offer: form.offer.value.trim(),
+    message: form.message.value.trim(),
+    date_from: form.date_from.value,
+    date_to: form.date_to.value,
+    stock_total: optional(form.stock_total),
+    max_invitations: optional(form.max_invitations),
+  };
+
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  let id = editing?.id;
+  let error = null;
+  if (id) {
+    ({ error } = await sb.from("campaigns").update(row).eq("id", id));
+  } else {
+    const created = await sb.from("campaigns").insert(row).select("id").single();
+    error = created.error;
+    id = created.data?.id;
+  }
+  if (!error && !manySlots) {
+    ({ error } = await sb.from("campaign_slots").delete().eq("campaign_id", id));
+    if (!error) ({ error } = await sb.from("campaign_slots").insert({ campaign_id: id, weekdays, start_time: form.start_time.value, end_time: form.end_time.value }));
+  }
+  if (!error) {
+    ({ error } = await sb.from("zones").delete().eq("campaign_id", id));
+    if (!error && zones.length) ({ error } = await sb.from("zones").insert(zones.map((zone) => ({ ...zone, campaign_id: id, relevant_text: near }))));
+  }
+  button.disabled = false;
+  if (error) {
+    // La campagne a pu être créée avant l'échec : on rouvre sur elle pour ne pas la créer deux fois.
+    if (id && !editing) editing = { id, campaign_slots: [], zones: [] };
+    return fail(error.message);
+  }
+  dialog.close();
+  await load();
+});
+
+// ---------- Démarrage
+
+// La clé publique du projet vient du serveur lui-même : rien à recopier dans le site.
+let access = { url: cfg.supabaseUrl, key: cfg.publishableKey };
+if (!access.key) {
+  const { data } = await call("enroll", { query: { console: "1" } });
+  if (data.ok) access = { url: data.url || cfg.supabaseUrl, key: data.key };
+}
+
+if (!access.key || !access.url || !window.supabase) {
+  show("unconfigured");
+} else {
+  sb = window.supabase.createClient(access.url, access.key);
+  const { data } = await sb.auth.getSession();
+  if (data.session) await enter(data.session);
+  else show("login");
+}
