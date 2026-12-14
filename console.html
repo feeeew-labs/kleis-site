@@ -66,7 +66,7 @@
     <p class="kicker" id="editor-kicker">Campagne</p>
     <h2 id="editor-title">Nouvelle campagne</h2>
     <form id="campaign" novalidate>
-      <label class="field"><span>Nom de la campagne</span><input name="name" maxlength="80" required></label>
+      <label class="field"><span>Titre de l'expérience, tel qu'il paraît sur le pass</span><input name="name" maxlength="80" placeholder="Une coupe au retour des pistes" required></label>
       <div class="cols">
         <label class="field"><span>Maison</span><select name="maison_id" required></select></label>
         <label class="field"><span>Destination</span><select name="destination_id" required></select></label>
@@ -74,7 +74,7 @@
         <label class="field"><span>Saison</span><input name="season" maxlength="40" placeholder="hiver-2026" required></label>
       </div>
       <label class="field"><span>L'attention offerte</span><input name="offer" maxlength="120" placeholder="Une coupe au retour des pistes" required></label>
-      <label class="field"><span>Le message <em class="count" id="message-count"></em></span><textarea name="message" maxlength="140" rows="2" placeholder="{prenom}, une coupe vous attend au retour des pistes." required></textarea></label>
+      <label class="field"><span>Le texte de la notification <em class="count" id="message-count"></em></span><textarea name="message" maxlength="140" rows="2" placeholder="{prenom}, une coupe vous attend au retour des pistes." required></textarea></label>
       <p class="note" id="message-preview"></p>
       <div class="cols">
         <label class="field"><span>Du</span><input name="date_from" type="date" required></label>
@@ -97,6 +97,19 @@
       <div class="suggest" id="suggest"></div>
       <p class="note" id="place-note"></p>
       <input type="hidden" name="place_lat"><input type="hidden" name="place_lng">
+      <p class="kicker">L'habillage de l'invitation</p>
+      <div class="dress">
+        <div>
+          <label class="field"><span>Logo de la maison</span><input id="logo-file" type="file" accept="image/png,image/svg+xml,image/jpeg,image/webp"></label>
+          <p class="note" id="logo-note">Sombre sur fond transparent de préférence. Il remplace le signe KLEIS en tête du pass et sur la notification, pour toutes les campagnes de cette maison.</p>
+          <label class="field"><span>Visuel fourni par la marque</span><input id="banner-file" type="file" accept="image/png,image/jpeg,image/webp"></label>
+          <p class="note" id="banner-note">Une bannière horizontale, 3 pour 1 environ (1 200 × 400 px). Sans visuel, le titre est composé seul. <button class="link" id="banner-remove" type="button" hidden>Retirer le visuel</button></p>
+        </div>
+        <figure class="dress-preview">
+          <canvas id="card-preview" width="363" height="493"></canvas>
+          <figcaption class="note">Aperçu indicatif du pass pendant l'invitation.</figcaption>
+        </figure>
+      </div>
       <p class="kicker">Zones où le pass se manifeste</p>
       <div id="zones"></div>
       <p class="note"><button class="link" id="add-zone" type="button">Ajouter une zone</button></p>
