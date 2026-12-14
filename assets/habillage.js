@@ -105,20 +105,26 @@ function wrap(ctx, text, maxWidth) {
   return lines;
 }
 
-/** Le titre, centré : le plus grand corps qui tient sur le nombre de lignes permis. */
+/** Le titre, centré : le plus grand corps qui tient sur le nombre de lignes permis. `fits` dit s'il tient en entier. */
 function title(ctx, text, x, { size, min, maxLines, maxWidth, lineHeight }) {
   let body = size;
   let lines = [];
-  for (; body >= min; body -= 0.5) {
+  let fits = false;
+  for (;;) {
     ctx.font = `300 ${body}px "Jost", sans-serif`;
     lines = wrap(ctx, text, maxWidth);
-    if (lines.length <= maxLines && lines.every((l) => ctx.measureText(l).width <= maxWidth)) break;
+    fits = lines.length <= maxLines && lines.every((l) => ctx.measureText(l).width <= maxWidth);
+    if (fits || body - 0.5 < min) break;
+    body -= 0.5;
   }
-  if (lines.length > maxLines) {
+  if (!fits) {
+    // Trop long même au plus petit corps : on coupe la dernière ligne permise, proprement.
     lines = lines.slice(0, maxLines);
-    lines[maxLines - 1] = lines[maxLines - 1].replace(/.{2}$/, "…");
+    let last = lines[maxLines - 1] ?? "";
+    while (last.length > 4 && ctx.measureText(`${last}…`).width > maxWidth) last = last.slice(0, -1).trimEnd();
+    lines[maxLines - 1] = `${last.replace(/[\s,;:.'’-]+$/, "")}…`;
   }
-  return { lines, body, height: lines.length * body * lineHeight };
+  return { lines, body, fits, height: lines.length * body * lineHeight };
 }
 
 /**
@@ -135,18 +141,27 @@ export function composeArtwork({ banner = null, title: name = "", place = "", ad
   ctx.textBaseline = "alphabetic";
 
   if (banner) {
+    // Un titre court tient sur une ligne sous la bannière. Un titre long en prend deux : la bannière cède un peu de hauteur.
+    let t = title(ctx, name, centre, { size: 18, min: 15, maxLines: 1, maxWidth: width, lineHeight: 1 });
+    const two = !t.fits;
+    if (two) t = title(ctx, name, centre, { size: 15, min: 12, maxLines: 2, maxWidth: width, lineHeight: 1.2 });
+    const bottom = two && t.lines.length > 1 ? BANNER.bottom - 14 : BANNER.bottom;
     // La bannière couvre sa bande, bord à bord, recadrée au centre.
-    const box = { w: ARTWORK.width, h: BANNER.bottom - BANNER.top };
+    const box = { w: ARTWORK.width, h: bottom - BANNER.top };
     const ratio = Math.max(box.w / banner.width, box.h / banner.height);
     const sw = box.w / ratio;
     const sh = box.h / ratio;
     ctx.drawImage(banner, (banner.width - sw) / 2, (banner.height - sh) / 2, sw, sh, 0, BANNER.top, box.w, box.h);
-    const t = title(ctx, name, centre, { size: 18, min: 12, maxLines: 1, maxWidth: width, lineHeight: 1 });
     ctx.font = `300 ${t.body}px "Jost", sans-serif`;
     ctx.fillStyle = INK;
     ctx.textAlign = "center";
-    if (t.lines[0]) ctx.fillText(t.lines[0], centre, where.length ? 178 : 184);
-    if (where.length) tracked(ctx, where.join(" · "), centre, 195, { size: 7.6, min: 6, maxWidth: width, color: MUTE });
+    if (t.lines.length > 1) {
+      ctx.fillText(t.lines[0], centre, where.length ? 160 : 166);
+      ctx.fillText(t.lines[1], centre, (where.length ? 160 : 166) + t.body * 1.2);
+    } else if (t.lines[0]) {
+      ctx.fillText(t.lines[0], centre, where.length ? 178 : 184);
+    }
+    if (where.length) tracked(ctx, where.join(" · "), centre, t.lines.length > 1 ? 196 : 195, { size: 7.6, min: 6, maxWidth: width, color: MUTE });
   } else {
     const t = title(ctx, name, centre, { size: 28, min: 19, maxLines: 2, maxWidth: width, lineHeight: 1.18 });
     const block = t.height + (where.length ? 34 : 0);

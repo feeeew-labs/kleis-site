@@ -225,6 +225,7 @@ function refreshPreview() {
 async function showMaisonLogo() {
   const maison = state.maisons.find((m) => m.id === form.maison_id.value);
   dress.logo = null;
+  $("#maison-name").value = maison?.name ?? "";
   $("#logo-note").textContent = maison?.logo_path
     ? "Un logo est en place pour cette maison. En choisir un autre le remplace, pour toutes ses campagnes."
     : "Sombre sur fond transparent de préférence. Il remplace le signe KLEIS en tête du pass et sur la notification, pour toutes les campagnes de cette maison.";
@@ -378,6 +379,29 @@ $("#banner-remove").addEventListener("click", () => {
   refreshPreview();
 });
 
+// Le nom, comme le logo, appartient à la maison : il est enregistré tout de suite, pour toutes ses campagnes.
+$("#maison-name").addEventListener("change", async (event) => {
+  const maison = state.maisons.find((m) => m.id === form.maison_id.value);
+  const name = event.target.value.trim();
+  if (!maison || name === maison.name) return;
+  if (name.length < 2) {
+    event.target.value = maison.name;
+    return;
+  }
+  const { error } = await sb.from("maisons").update({ name }).eq("id", maison.id);
+  if (error) {
+    event.target.value = maison.name;
+    $("#logo-note").textContent = `Le nom n'a pas pu être enregistré : ${error.message}`;
+    return;
+  }
+  maison.name = name;
+  const option = [...form.maison_id.options].find((o) => o.value === maison.id);
+  if (option) option.textContent = name;
+  $("#logo-note").textContent = `Nom enregistré : « ${name} » signera les prochaines notifications de cette maison.`;
+  await sb.rpc("kleis_rhabiller", { p_maison: maison.id });
+  refreshPreview();
+});
+
 // Le logo appartient à la maison : il est déposé tout de suite, sans attendre l'enregistrement de la campagne.
 $("#logo-file").addEventListener("change", async (event) => {
   const file = event.target.files[0];
@@ -393,6 +417,7 @@ $("#logo-file").addEventListener("change", async (event) => {
     maison.logo_path = path;
     dress.logo = image;
     await sb.rpc("kleis_rhabiller", { p_maison: maison.id });
+    state.campaigns.forEach((c) => c.maison_id === maison.id && c.maisons && (c.maisons.logo_path = path));
     $("#logo-note").textContent = `Logo enregistré pour ${maison.name}. Il paraîtra sur ses prochaines invitations.`;
     refreshPreview();
   } catch (e) {
