@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0E0E0C">
+  <title>KLEIS · Poste de scan</title>
+  <link rel="icon" href="assets/signe.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/kleis.css">
+  <script src="config.js"></script>
+</head>
+<body class="dark">
+  <main class="page">
+    <a class="brand" href="./" aria-label="KLEIS"><span data-signe></span><span class="wordmark">KLEIS</span></a>
+
+    <section data-view="unlinked" class="grow" hidden>
+      <p class="kicker">Poste de scan</p>
+      <h1>Ce poste n'est pas encore relié.</h1>
+      <p class="lede">Ouvrez le lien de poste fourni par KLEIS sur cet appareil. Il ne sera demandé qu'une fois.</p>
+    </section>
+
+    <section data-view="pin" class="grow" hidden>
+      <p class="kicker">Poste de scan</p>
+      <h1>Code du poste</h1>
+      <form id="pin-form" novalidate>
+        <label class="field"><span>Votre code</span><input class="pin" name="pin" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="8" required></label>
+        <button class="btn" type="submit">Ouvrir le poste</button>
+        <p class="error" id="pin-error" role="alert"></p>
+      </form>
+    </section>
+
+    <section data-view="scan" class="grow" hidden>
+      <p class="kicker">Présentez le QR du pass</p>
+      <div class="viewer"><video id="video" muted playsinline></video></div>
+      <p class="error" id="scan-error" role="alert"></p>
+      <form id="manual" novalidate hidden>
+        <label class="field"><span>Code du pass</span><input name="token" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+        <button class="btn ghost" type="submit">Valider</button>
+      </form>
+      <p class="note gap"><button class="link" id="manual-toggle" type="button">Saisir le code à la main</button> · <button class="link" id="lock" type="button">Fermer le poste</button></p>
+    </section>
+
+    <section data-view="result" class="grow" hidden>
+      <div class="verdict" id="verdict">
+        <p class="kicker" id="verdict-kicker"></p>
+        <p class="who" id="verdict-who"></p>
+        <p id="verdict-text"></p>
+      </div>
+      <div class="stack gap"><button class="btn" id="next" type="button">Scan suivant</button></div>
+    </section>
+
+    <footer class="foot"><span>KLEIS</span><span id="poste-label">Poste de scan</span></footer>
+  </main>
+  <script type="module" src="assets/scan.js"></script>
+</body>
+</html>

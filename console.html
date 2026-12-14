@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#F4F1EA">
+  <title>KLEIS · Console</title>
+  <link rel="icon" href="assets/signe.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/kleis.css">
+  <script src="config.js"></script>
+  <script src="assets/supabase.js"></script>
+</head>
+<body>
+  <main class="page wide">
+    <div class="bar">
+      <a class="brand" href="console.html" aria-label="KLEIS, console"><span data-signe></span><span class="wordmark">KLEIS · CONSOLE</span></a>
+      <div class="who" id="who" hidden><span id="email"></span><button class="link" id="logout" type="button">Se déconnecter</button></div>
+    </div>
+
+    <section data-view="loading" class="grow"><p class="kicker">Un instant</p></section>
+
+    <section data-view="unconfigured" class="grow narrow" hidden>
+      <p class="kicker">Console</p>
+      <h1>La console n'est pas encore reliée.</h1>
+      <p class="lede">Le serveur ne répond pas pour l'instant. Rechargez la page dans un moment.</p>
+    </section>
+
+    <section data-view="login" class="grow narrow" hidden>
+      <p class="kicker">Accès réservé</p>
+      <h1>Console</h1>
+      <form id="login" novalidate>
+        <label class="field"><span>Adresse e-mail</span><input name="email" type="email" autocomplete="username" required></label>
+        <label class="field"><span>Mot de passe</span><input name="password" type="password" autocomplete="current-password" required></label>
+        <button class="btn" type="submit">Entrer</button>
+        <p class="error" id="login-error" role="alert"></p>
+      </form>
+    </section>
+
+    <section data-view="denied" class="grow narrow" hidden>
+      <p class="kicker">Console</p>
+      <h1>Ce compte n'a pas encore d'accès.</h1>
+      <p class="lede">Demandez à KLEIS de l'ouvrir, puis reconnectez-vous.</p>
+    </section>
+
+    <section data-view="board" class="grow" hidden>
+      <p class="banner" id="banner" role="alert" hidden></p>
+      <div class="section" id="first-section">
+        <header><h2>Campagnes</h2><button class="btn small" id="new" type="button" hidden>Nouvelle campagne</button></header>
+        <div class="grid" id="campaigns"></div>
+      </div>
+      <div class="section">
+        <header><h2>Maisons d'accueil</h2></header>
+        <div id="palaces"></div>
+      </div>
+      <div class="section" id="scanners-section" hidden>
+        <header><h2>Postes de scan</h2></header>
+        <div id="scanners"></div>
+      </div>
+    </section>
+
+    <footer class="foot"><span>KLEIS</span><span>Émise, remise, ouverte, honorée : ce qui est compté est ce qui s'est passé.</span></footer>
+  </main>
+
+  <dialog id="editor">
+    <p class="kicker" id="editor-kicker">Campagne</p>
+    <h2 id="editor-title">Nouvelle campagne</h2>
+    <form id="campaign" novalidate>
+      <label class="field"><span>Nom de la campagne</span><input name="name" maxlength="80" required></label>
+      <div class="cols">
+        <label class="field"><span>Maison</span><select name="maison_id" required></select></label>
+        <label class="field"><span>Destination</span><select name="destination_id" required></select></label>
+        <label class="field"><span>Secteur</span><input name="secteur" maxlength="40" required></label>
+        <label class="field"><span>Saison</span><input name="season" maxlength="40" placeholder="hiver-2026" required></label>
+      </div>
+      <label class="field"><span>L'attention offerte</span><input name="offer" maxlength="120" placeholder="Une coupe au retour des pistes" required></label>
+      <label class="field"><span>Le message <em class="count" id="message-count"></em></span><textarea name="message" maxlength="140" rows="2" placeholder="{prenom}, une coupe vous attend au retour des pistes." required></textarea></label>
+      <p class="note" id="message-preview"></p>
+      <div class="cols">
+        <label class="field"><span>Du</span><input name="date_from" type="date" required></label>
+        <label class="field"><span>Au</span><input name="date_to" type="date" required></label>
+        <label class="field"><span>De</span><input name="start_time" type="time" required></label>
+        <label class="field"><span>À</span><input name="end_time" type="time" required></label>
+      </div>
+      <div id="slot-fields">
+        <p class="kicker">Jours</p>
+        <div class="days" id="days"></div>
+      </div>
+      <p class="note" id="slot-note" hidden>Cette campagne a plusieurs créneaux. Ils ne sont pas modifiés depuis cet écran.</p>
+      <div class="cols">
+        <label class="field"><span>Stock d'attentions</span><input name="stock_total" type="number" min="0" inputmode="numeric" placeholder="sans limite"></label>
+        <label class="field"><span>Plafond d'invitations</span><input name="max_invitations" type="number" min="0" inputmode="numeric" placeholder="sans limite"></label>
+      </div>
+      <p class="kicker">Zones où le pass se manifeste</p>
+      <div id="zones"></div>
+      <p class="note"><button class="link" id="add-zone" type="button">Ajouter une zone</button></p>
+      <label class="field"><span>Texte à l'approche</span><input name="relevant_text" maxlength="120" placeholder="Une attention vous attend à deux pas."></label>
+      <p class="error" id="campaign-error" role="alert"></p>
+      <div class="actions">
+        <button class="btn small" type="submit">Enregistrer</button>
+        <button class="btn small ghost" id="cancel" type="button">Annuler</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="assets/console.js"></script>
+</body>
+</html>

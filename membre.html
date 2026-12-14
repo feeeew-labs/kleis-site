@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#F4F1EA">
+  <title>KLEIS · Vos informations</title>
+  <link rel="icon" href="assets/signe.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/kleis.css">
+  <script src="config.js"></script>
+</head>
+<body>
+  <main class="page">
+    <a class="brand" href="./" aria-label="KLEIS"><span data-signe></span><span class="wordmark">KLEIS</span></a>
+
+    <section data-view="loading" class="grow"><p class="kicker">Un instant</p></section>
+
+    <section data-view="profile" class="grow" hidden>
+      <p class="kicker">Vos informations</p>
+      <h1 id="hello"></h1>
+      <p class="lede">Voici tout ce que KLEIS sait de vous. Rien d'autre.</p>
+      <dl class="rows gap">
+        <div><dt>Coopté par</dt><dd id="host"></dd></div>
+        <div><dt>Destination</dt><dd id="destination"></dd></div>
+        <div><dt>Séjour</dt><dd id="stay"></dd></div>
+        <div><dt>Membre depuis</dt><dd id="since"></dd></div>
+        <div><dt>Invitations reçues</dt><dd id="count"></dd></div>
+      </dl>
+      <p class="note gap">KLEIS ne connaît pas votre position. C'est votre iPhone qui décide seul d'afficher le pass, sans rien transmettre.</p>
+      <div class="stack gap"><button class="btn ghost" id="ask" type="button">Effacer mes informations</button></div>
+    </section>
+
+    <section data-view="confirm" class="grow" hidden>
+      <p class="kicker">Effacement</p>
+      <h1>Tout effacer ?</h1>
+      <p class="lede">Votre prénom, votre séjour et vos invitations seront supprimés, sans retour possible. Votre pass ne recevra plus rien.</p>
+      <div class="stack gap">
+        <button class="btn" id="erase" type="button">Oui, tout effacer</button>
+        <button class="btn ghost" id="keep" type="button">Conserver mon pass</button>
+        <p class="error" id="error" role="alert"></p>
+      </div>
+    </section>
+
+    <section data-view="erased" class="grow" hidden>
+      <p class="kicker">C'est fait</p>
+      <h1>Vos informations sont effacées.</h1>
+      <p class="lede">Il ne vous reste qu'à retirer le pass de Cartes : ouvrez ses détails, puis touchez « Supprimer le pass ».</p>
+    </section>
+
+    <section data-view="bare" class="grow" hidden>
+      <p class="kicker">Vos informations</p>
+      <h1>Elles vous appartiennent.</h1>
+      <p class="lede">Pour les consulter ou les effacer, ouvrez cette page depuis votre pass : dans Cartes, ouvrez les détails du pass et suivez le lien « Vos données ».</p>
+    </section>
+
+    <section data-view="invalid" class="grow" hidden>
+      <p class="kicker">KLEIS</p>
+      <h1>Ce lien n'est plus valable.</h1>
+      <p class="lede">Si vos informations ont déjà été effacées, il n'y a plus rien à faire.</p>
+    </section>
+
+    <footer class="foot"><span>KLEIS</span><span>Un cercle fermé au public</span></footer>
+  </main>
+  <script type="module" src="assets/membre.js"></script>
+</body>
+</html>

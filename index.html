@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#F4F1EA">
+  <title>KLEIS · Votre invitation</title>
+  <link rel="icon" href="assets/signe.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/kleis.css">
+  <script src="config.js"></script>
+</head>
+<body>
+  <main class="page">
+    <a class="brand" href="./" aria-label="KLEIS"><span data-signe></span><span class="wordmark">KLEIS</span></a>
+
+    <section data-view="invite" class="grow">
+      <p class="kicker" id="host">Sur invitation</p>
+      <h1>Vous êtes invité à rejoindre le cercle.</h1>
+      <p class="lede">Un pass discret, dans Cartes d'Apple. Il reste silencieux et ne se manifeste que lorsqu'une maison vous réserve une attention, pendant votre séjour.</p>
+      <form id="form" novalidate>
+        <label class="field"><span>Votre prénom</span><input name="firstName" autocomplete="given-name" autocapitalize="words" maxlength="40" required></label>
+        <div class="pair">
+          <label class="field"><span>Arrivée</span><input name="stayFrom" type="date" required></label>
+          <label class="field"><span>Départ</span><input name="stayTo" type="date" required></label>
+        </div>
+        <label class="check"><input name="consent" type="checkbox" required><span>J'accepte de recevoir les invitations KLEIS pendant mon séjour. Mes informations ne sont ni revendues ni partagées, et je peux tout effacer à tout moment depuis mon pass.</span></label>
+        <button class="btn" type="submit">Recevoir mon pass</button>
+        <p class="error" id="error" role="alert"></p>
+      </form>
+      <ul class="promises">
+        <li><b>Aucune application.</b> Le pass vit dans Cartes, déjà sur votre iPhone.</li>
+        <li><b>Aucun suivi.</b> KLEIS ne connaît pas votre position : votre iPhone décide seul d'afficher le pass.</li>
+        <li><b>Effaçable.</b> Un geste depuis le pass, et tout disparaît.</li>
+      </ul>
+    </section>
+
+    <section data-view="ready" class="grow" hidden>
+      <p class="kicker">Bienvenue</p>
+      <h1 id="welcome">Votre pass est prêt.</h1>
+      <p class="lede">Ajoutez-le à Cartes. Il se fera oublier, jusqu'au bon moment.</p>
+      <div class="stack gap">
+        <a class="btn" id="add" href="#">Ajouter à Cartes</a>
+        <p class="note" id="platform"></p>
+      </div>
+    </section>
+
+    <section data-view="closed" class="grow" hidden>
+      <p class="kicker">KLEIS</p>
+      <h1>Cette invitation n'est pas ouverte.</h1>
+      <p class="lede">Le cercle s'ouvre sur invitation d'une maison d'accueil. Demandez votre lien à la conciergerie.</p>
+    </section>
+
+    <footer class="foot"><span>KLEIS</span><span>Un cercle fermé au public</span></footer>
+  </main>
+  <script type="module" src="assets/adhesion.js"></script>
+</body>
+</html>

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#F4F1EA">
+  <title>KLEIS · Votre attention</title>
+  <link rel="icon" href="assets/signe.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/kleis.css">
+  <script src="config.js"></script>
+</head>
+<body>
+  <main class="page">
+    <a class="brand" href="./" aria-label="KLEIS"><span data-signe></span><span class="wordmark">KLEIS</span></a>
+
+    <section data-view="loading" class="grow"><p class="kicker">Un instant</p></section>
+
+    <section data-view="invitation" class="grow" hidden>
+      <p class="kicker" id="maison"></p>
+      <h1 id="text"></h1>
+      <dl class="rows gap">
+        <div><dt>Votre attention</dt><dd id="offer"></dd></div>
+        <div><dt>Jusqu'à</dt><dd id="until"></dd></div>
+      </dl>
+      <p class="lede gap">Présentez votre pass à votre arrivée. Il est scanné une fois, et l'attention vous est remise.</p>
+    </section>
+
+    <section data-view="done" class="grow" hidden>
+      <p class="kicker" id="maison-done"></p>
+      <h1>Cette rencontre a été honorée.</h1>
+      <p class="lede">Merci de votre visite. Votre pass est retourné au repos.</p>
+    </section>
+
+    <section data-view="over" class="grow" hidden>
+      <p class="kicker">KLEIS</p>
+      <h1>Cette invitation s'est refermée.</h1>
+      <p class="lede">Votre pass reste en veille. La prochaine attention viendra d'elle-même.</p>
+    </section>
+
+    <section data-view="invalid" class="grow" hidden>
+      <p class="kicker">KLEIS</p>
+      <h1>Ce lien n'est plus valable.</h1>
+      <p class="lede">Ouvrez votre pass dans Cartes pour retrouver vos invitations.</p>
+    </section>
+
+    <footer class="foot"><span>KLEIS</span><span>Un cercle fermé au public</span></footer>
+  </main>
+  <script type="module" src="assets/decouvrir.js"></script>
+</body>
+</html>
