@@ -98,7 +98,7 @@ async function read(text) {
 function verdict(ok, reason, data = {}) {
   $("#verdict").className = `verdict ${ok ? "yes" : "no"}`;
   $("#verdict-kicker").textContent = ok ? "Rencontre honorée" : "Scan refusé";
-  $("#verdict-who").textContent = ok ? (data.firstName ?? "") : "";
+  $("#verdict-who").textContent = ok ? [data.firstName, data.lastName].filter(Boolean).join(" ") : "";
   $("#verdict-who").hidden = !ok;
   $("#verdict-text").textContent = ok
     ? data.offer ? `À remettre : ${data.offer}` : ""

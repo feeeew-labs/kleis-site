@@ -10,6 +10,7 @@ const button = form.querySelector("button");
 
 const MESSAGES = {
   prenom: "Indiquez votre prénom, tel que vous souhaitez le lire sur votre pass.",
+  nom: "Indiquez votre nom, tel que vous souhaitez le lire sur votre pass.",
   sejour: "Vérifiez les dates de votre séjour.",
   consentement: "Votre accord est nécessaire pour recevoir les invitations.",
   maison_inconnue: "Cette invitation n'est plus ouverte.",
@@ -33,7 +34,9 @@ form.addEventListener("submit", async (event) => {
   event.preventDefault();
   error.textContent = "";
   const firstName = form.firstName.value.trim();
+  const lastName = form.lastName.value.trim();
   if (!firstName) return fail("prenom");
+  if (!lastName) return fail("nom");
   if (!form.stayFrom.value || !form.stayTo.value || form.stayTo.value < form.stayFrom.value) return fail("sejour");
   if (!form.consent.checked) return fail("consentement");
 
@@ -41,7 +44,7 @@ form.addEventListener("submit", async (event) => {
   button.textContent = "Un instant";
   const { status, data } = await call("enroll", {
     method: "POST",
-    body: { palace: slug, firstName, stayFrom: form.stayFrom.value, stayTo: form.stayTo.value, consent: true },
+    body: { palace: slug, firstName, lastName, stayFrom: form.stayFrom.value, stayTo: form.stayTo.value, consent: true },
   });
   button.disabled = false;
   button.textContent = "Recevoir mon pass";

@@ -13,6 +13,7 @@ if (!token) {
     show("invalid");
   } else {
     $("#hello").textContent = `Bonjour ${data.firstName}.`;
+    $("#name").textContent = [data.firstName, data.lastName].filter(Boolean).join(" ");
     $("#host").textContent = data.host ?? "";
     $("#destination").textContent = data.destination ?? "";
     $("#stay").textContent = `du ${longDate(data.stayFrom)} au ${longDate(data.stayTo)}`;
