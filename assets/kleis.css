@@ -154,3 +154,7 @@ dialog h2 { font-weight: 200; font-size: 1.7rem; }
 .banner { border: 1px solid var(--no); color: var(--no); padding: 0.8rem 1rem; margin-bottom: 1.5rem; font-size: 0.92rem; }
 .count { font-size: 0.78rem; color: var(--mute); float: right; letter-spacing: 0; text-transform: none; }
 #first-section { margin-top: 0; }
+.banner.ok { border-color: var(--yes); color: var(--yes); }
+.pill.live { background: var(--yes); color: var(--paper); border-color: var(--yes); }
+.suggest { display: grid; gap: 0.35rem; margin: -0.9rem 0 1.3rem; }
+.suggest button { text-align: left; color: var(--ink); }

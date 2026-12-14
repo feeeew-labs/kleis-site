@@ -3,7 +3,7 @@
 //   admin   : tout, et peut créer, modifier, activer une campagne
 //   maison  : ses campagnes et leur entonnoir, en lecture
 //   palace  : ses membres et ses rencontres, en lecture
-import { $, call, cfg, longDate, mountBrand, show } from "./kleis.js";
+import { $, call, cfg, clock, longDate, mountBrand, show } from "./kleis.js";
 
 mountBrand();
 
@@ -104,9 +104,10 @@ async function load() {
   if (admin) renderScanners();
 }
 
-function notice(text) {
+function notice(text, good = false) {
   $("#banner").textContent = text;
   $("#banner").hidden = !text;
+  $("#banner").classList.toggle("ok", good);
 }
 
 // ---------- Campagnes
@@ -141,7 +142,9 @@ function renderCampaigns() {
         "header",
         {},
         h("div", {}, h("h3", {}, c.name), h("p", { class: "note" }, [c.maisons?.name, c.destinations?.name, c.season].filter(Boolean).join(" · "))),
-        h("span", { class: `pill ${c.status}` }, STATUS[c.status] ?? c.status),
+        waveOf(c)
+          ? h("span", { class: "pill live" }, `En direct jusqu'à ${clock(c.instant_until)}`)
+          : h("span", { class: `pill ${c.status}` }, STATUS[c.status] ?? c.status),
       ),
       h("p", { class: "quote" }, c.message.replaceAll("{prenom}", SAMPLE_NAME)),
       h(
@@ -157,13 +160,33 @@ function renderCampaigns() {
         h(
           "div",
           { class: "actions" },
+          c.status !== "ended" && h("button", { class: "btn small", type: "button", onclick: () => trigger(c) }, "Déclencher maintenant"),
           c.status !== "ended" &&
-            h("button", { class: "btn small", type: "button", onclick: () => toggle(c) }, c.status === "active" ? "Mettre en pause" : "Activer"),
+            h("button", { class: "btn small ghost", type: "button", onclick: () => toggle(c) }, c.status === "active" ? "Mettre en pause" : "Activer"),
           h("button", { class: "btn small ghost", type: "button", onclick: () => openEditor(c) }, "Modifier"),
         ),
     );
   });
   $("#campaigns").replaceChildren(...(cards.length ? cards : [h("p", { class: "empty" }, "Aucune campagne à afficher.")]));
+}
+
+/** La vague en cours d'une campagne, si elle n'est pas refermée. */
+function waveOf(campaign) {
+  return campaign.instant_until && new Date(campaign.instant_until) > new Date() && campaign.status === "active";
+}
+
+/** « Déclencher maintenant » : la campagne s'ouvre sur-le-champ pour deux heures, et les invitations partent. */
+async function trigger(campaign) {
+  const { data, error } = await sb.rpc("kleis_declencher", { p_campaign: campaign.id, p_minutes: 120 });
+  await load();
+  if (error) return notice(error.message);
+  notice(`« ${campaign.name} » est déclenchée : les invitations partent dans les secondes qui suivent. Fin à ${clock(data)}.`, true);
+  // L'entonnoir se met à jour quand les téléphones ont répondu.
+  setTimeout(async () => {
+    const text = $("#banner").textContent;
+    await load();
+    notice(text, true);
+  }, 9000);
 }
 
 async function toggle(campaign) {
@@ -254,6 +277,47 @@ form.maison_id.addEventListener("change", () => {
   if (maison && !editing) form.secteur.value = maison.secteur;
 });
 $("#add-zone").addEventListener("click", () => $("#zones").append(zoneRow()));
+
+// Recherche d'adresse (service public de géocodage, France). On tape, on choisit : le point exact suit.
+let searching = 0;
+form.place_address.addEventListener("input", () => {
+  form.place_lat.value = form.place_lng.value = "";
+  $("#place-note").textContent = "";
+  const query = form.place_address.value.trim();
+  const turn = ++searching;
+  if (query.length < 5) return $("#suggest").replaceChildren();
+  setTimeout(async () => {
+    if (turn !== searching) return;
+    let features = [];
+    try {
+      const res = await fetch(`https://data.geopf.fr/geocodage/search?limit=5&q=${encodeURIComponent(query)}`);
+      features = (await res.json()).features ?? [];
+    } catch {
+      $("#place-note").textContent = "Recherche d'adresse indisponible : indiquez le point dans une zone, plus bas.";
+    }
+    if (turn !== searching) return;
+    $("#suggest").replaceChildren(
+      ...features.map((f) => h("button", { class: "link", type: "button", onclick: () => choosePlace(f) }, f.properties?.label ?? "")),
+    );
+  }, 350);
+});
+
+function choosePlace(feature) {
+  const [lng, lat] = feature.geometry?.coordinates ?? [];
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+  searching++;
+  form.place_address.value = feature.properties?.label ?? form.place_address.value;
+  form.place_lat.value = lat;
+  form.place_lng.value = lng;
+  $("#suggest").replaceChildren();
+  // Sans zone, on en pose une autour du lieu : c'est là que le pass se manifestera.
+  if (!$("#zones").children.length) {
+    $("#zones").append(zoneRow({ name: form.place_name.value.trim() || "Autour du lieu", latitude: lat, longitude: lng, radius_m: 150 }));
+    $("#place-note").textContent = `Point trouvé (${lat.toFixed(5)}, ${lng.toFixed(5)}). Une zone de 150 m a été posée autour.`;
+  } else {
+    $("#place-note").textContent = `Point trouvé (${lat.toFixed(5)}, ${lng.toFixed(5)}). Les zones existantes ne sont pas modifiées.`;
+  }
+}
 $("#cancel").addEventListener("click", () => dialog.close());
 $("#new").addEventListener("click", () => openEditor(null));
 
@@ -261,6 +325,9 @@ function openEditor(campaign) {
   editing = campaign;
   form.reset();
   $("#campaign-error").textContent = "";
+  $("#suggest").replaceChildren();
+  $("#place-note").textContent = "";
+  form.place_lat.value = form.place_lng.value = "";
   $("#editor-title").textContent = campaign ? campaign.name : "Nouvelle campagne";
   form.maison_id.replaceChildren(...state.maisons.map((m) => h("option", { value: m.id }, m.name)));
   form.destination_id.replaceChildren(...state.destinations.map((d) => h("option", { value: d.id }, d.name)));
@@ -281,6 +348,10 @@ function openEditor(campaign) {
     for (const key of ["name", "maison_id", "destination_id", "secteur", "season", "offer", "message", "date_from", "date_to"]) {
       form[key].value = campaign[key] ?? "";
     }
+    form.place_name.value = campaign.place_name ?? "";
+    form.place_address.value = campaign.place_address ?? "";
+    form.place_lat.value = campaign.place_lat ?? "";
+    form.place_lng.value = campaign.place_lng ?? "";
     form.stock_total.value = campaign.stock_total ?? "";
     form.max_invitations.value = campaign.max_invitations ?? "";
   } else if (state.maisons[0]) {
@@ -351,6 +422,10 @@ form.addEventListener("submit", async (event) => {
     message: form.message.value.trim(),
     date_from: form.date_from.value,
     date_to: form.date_to.value,
+    place_name: form.place_name.value.trim() || null,
+    place_address: form.place_address.value.trim() || null,
+    place_lat: form.place_lat.value === "" ? null : Number(form.place_lat.value),
+    place_lng: form.place_lng.value === "" ? null : Number(form.place_lng.value),
     stock_total: optional(form.stock_total),
     max_invitations: optional(form.max_invitations),
   };

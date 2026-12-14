@@ -20,5 +20,16 @@ if (status !== 200 || !data.ok) {
   $("#text").textContent = data.text;
   $("#offer").textContent = data.offer ?? "";
   $("#until").textContent = today ? clock(data.until) : `${longDate(data.until)}, ${clock(data.until)}`;
+  const where = [data.placeName, data.placeAddress].filter(Boolean).join(", ");
+  if (where) {
+    $("#where").textContent = where;
+    $("#where-row").hidden = false;
+  }
+  // L'itinéraire s'ouvre dans Plans, vers le point exact s'il est connu, sinon vers l'adresse.
+  const target = data.lat != null && data.lng != null ? `${data.lat},${data.lng}` : data.placeAddress;
+  if (target) {
+    $("#route").href = `https://maps.apple.com/?daddr=${encodeURIComponent(target)}`;
+    $("#route").hidden = false;
+  }
   show("invitation");
 }
