@@ -265,10 +265,13 @@ async function trigger(campaign) {
   }, 9000);
 }
 
+/** Activer ou suspendre. Suspendre retire aussitôt les invitations en cours : le pass revient au repos. */
 async function toggle(campaign) {
-  const { error } = await sb.from("campaigns").update({ status: campaign.status === "active" ? "paused" : "active" }).eq("id", campaign.id);
+  const next = campaign.status === "active" ? "paused" : "active";
+  const { error } = await sb.rpc("kleis_etat", { p_campaign: campaign.id, p_status: next });
   await load();
-  if (error) notice(error.message);
+  if (error) return notice(error.message);
+  if (next === "paused") notice(`« ${campaign.name} » est suspendue : ses invitations en cours sont retirées des téléphones.`, true);
 }
 
 // ---------- Maisons d'accueil et postes
@@ -496,6 +499,7 @@ function openEditor(campaign) {
     for (const key of ["name", "maison_id", "destination_id", "secteur", "season", "offer", "message", "date_from", "date_to"]) {
       form[key].value = campaign[key] ?? "";
     }
+    form.discreet.checked = Boolean(campaign.discreet);
     form.place_name.value = campaign.place_name ?? "";
     form.place_address.value = campaign.place_address ?? "";
     form.place_lat.value = campaign.place_lat ?? "";
@@ -580,6 +584,7 @@ form.addEventListener("submit", async (event) => {
     message: form.message.value.trim(),
     date_from: form.date_from.value,
     date_to: form.date_to.value,
+    discreet: form.discreet.checked,
     place_name: form.place_name.value.trim() || null,
     place_address: form.place_address.value.trim() || null,
     place_lat: form.place_lat.value === "" ? null : Number(form.place_lat.value),
