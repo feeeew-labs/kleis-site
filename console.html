@@ -91,6 +91,12 @@
         <label class="field"><span>Stock d'attentions</span><input name="stock_total" type="number" min="0" inputmode="numeric" placeholder="sans limite"></label>
         <label class="field"><span>Plafond d'invitations</span><input name="max_invitations" type="number" min="0" inputmode="numeric" placeholder="sans limite"></label>
       </div>
+      <p class="kicker">Le lieu de l'expérience</p>
+      <label class="field"><span>Nom du lieu</span><input name="place_name" maxlength="60" placeholder="Bar du front de neige"></label>
+      <label class="field"><span>Adresse</span><input name="place_address" maxlength="160" placeholder="Tapez une adresse, puis choisissez-la dans la liste" autocomplete="off"></label>
+      <div class="suggest" id="suggest"></div>
+      <p class="note" id="place-note"></p>
+      <input type="hidden" name="place_lat"><input type="hidden" name="place_lng">
       <p class="kicker">Zones où le pass se manifeste</p>
       <div id="zones"></div>
       <p class="note"><button class="link" id="add-zone" type="button">Ajouter une zone</button></p>
