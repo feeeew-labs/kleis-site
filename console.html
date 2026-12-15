@@ -7,9 +7,11 @@
   <meta name="theme-color" content="#F4F1EA">
   <title>KLEIS · Console</title>
   <link rel="icon" href="assets/signe.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/leaflet.css">
   <link rel="stylesheet" href="assets/kleis.css">
   <script src="config.js"></script>
   <script src="assets/supabase.js"></script>
+  <script src="assets/leaflet.js"></script>
 </head>
 <body>
   <main class="page wide">
@@ -76,7 +78,12 @@
       <label class="field"><span>L'attention offerte</span><input name="offer" maxlength="120" placeholder="Une coupe au retour des pistes" required></label>
       <label class="field"><span>Le texte de la notification <em class="count" id="message-count"></em></span><textarea name="message" maxlength="140" rows="2" placeholder="{prenom}, une coupe vous attend au retour des pistes." required></textarea></label>
       <p class="note" id="message-preview"></p>
-      <label class="check"><input type="checkbox" name="discreet"><span>Annonce discrète : aucune notification à l'émission. Le pass se signale sur l'écran verrouillé quand l'invité est sur place, puis s'efface de lui-même.</span></label>
+      <label class="field"><span>Comment l'invitation se signale</span><select name="signal">
+        <option value="notification">Une notification, que l'invité efface d'un geste</option>
+        <option value="approche">Une carte Wallet à l'approche des zones, sans notification</option>
+        <option value="les_deux">Les deux</option>
+      </select></label>
+      <p class="note" id="signal-note"></p>
       <div class="cols">
         <label class="field"><span>Du</span><input name="date_from" type="date" required></label>
         <label class="field"><span>Au</span><input name="date_to" type="date" required></label>
@@ -112,10 +119,23 @@
           <figcaption class="note">Aperçu indicatif du pass pendant l'invitation.</figcaption>
         </figure>
       </div>
-      <p class="kicker">Zones où le pass se manifeste</p>
-      <div id="zones"></div>
-      <p class="note"><button class="link" id="add-zone" type="button">Ajouter une zone</button></p>
-      <label class="field"><span>Texte à l'approche</span><input name="relevant_text" maxlength="120" placeholder="Une attention vous attend à deux pas."></label>
+      <div id="zone-block">
+        <p class="kicker">Zones où le pass se manifeste</p>
+        <div class="zone-map" id="zone-map"></div>
+        <div class="map-tools">
+          <label><input type="checkbox" id="trace"> Tracé : relier les points</label>
+          <label>Rayon <input id="zone-radius" type="number" value="150" min="25" max="500" step="25"> m</label>
+          <button class="link" id="zone-undo" type="button">Retirer la dernière</button>
+          <button class="link" id="zone-clear" type="button">Tout effacer</button>
+        </div>
+        <p class="note" id="zone-note">Cliquez sur la carte pour poser une zone. Avec « Tracé », chaque clic se relie au précédent : une remontée mécanique, une plage, une rue. Dix zones au plus par campagne.</p>
+        <details class="zone-detail">
+          <summary>Détail des zones</summary>
+          <div id="zones"></div>
+          <p class="note"><button class="link" id="add-zone" type="button">Ajouter une zone à la main</button></p>
+        </details>
+        <label class="field"><span>Texte à l'approche</span><input name="relevant_text" maxlength="120" placeholder="Une attention vous attend à deux pas."></label>
+      </div>
       <p class="error" id="campaign-error" role="alert"></p>
       <div class="actions">
         <button class="btn small" type="submit">Enregistrer</button>
