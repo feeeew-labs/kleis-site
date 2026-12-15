@@ -55,6 +55,11 @@
         <header><h2>Maisons d'accueil</h2></header>
         <div id="palaces"></div>
       </div>
+      <div class="section" id="concierge-section" hidden>
+        <header><h2>Conciergerie</h2></header>
+        <p class="note">Ce que les hôtes ont reçu ces quatorze derniers jours. Aucun chiffre des maisons n'est montré ici.</p>
+        <div id="concierge"></div>
+      </div>
       <div class="section" id="scanners-section" hidden>
         <header><h2>Postes de scan</h2></header>
         <div id="scanners"></div>
@@ -84,6 +89,7 @@
         <option value="les_deux">Les deux</option>
       </select></label>
       <p class="note" id="signal-note"></p>
+      <label class="check"><input type="checkbox" name="party"><span>Invitation pour deux : l'invité vient avec la personne de son choix.</span></label>
       <div class="cols">
         <label class="field"><span>Du</span><input name="date_from" type="date" required></label>
         <label class="field"><span>Au</span><input name="date_to" type="date" required></label>

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#F4F1EA">
+  <title>KLEIS · Bilan de campagne</title>
+  <link rel="icon" href="assets/signe.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/kleis.css">
+  <script src="config.js"></script>
+  <script src="assets/supabase.js"></script>
+</head>
+<body>
+  <main class="page bilan">
+    <a class="brand" href="console.html" aria-label="KLEIS"><span data-signe></span><span class="wordmark">KLEIS</span></a>
+
+    <section data-view="loading" class="grow"><p class="kicker">Un instant</p></section>
+
+    <section data-view="denied" class="grow narrow" hidden>
+      <p class="kicker">Accès réservé</p>
+      <h1>Ce bilan se lit depuis la console.</h1>
+      <p class="lede">Connectez-vous à la console, puis ouvrez le bilan depuis la campagne.</p>
+      <div class="stack gap"><a class="btn" href="console.html">Ouvrir la console</a></div>
+    </section>
+
+    <section data-view="report" class="grow" hidden>
+      <p class="kicker" id="b-maison"></p>
+      <h1 id="b-title"></h1>
+      <p class="lede" id="b-period"></p>
+      <div class="funnel" id="b-funnel"></div>
+      <p class="lede" id="b-read"></p>
+      <dl class="rows gap" id="b-facts"></dl>
+      <p class="note gap">Émise : l'invitation est partie. Remise : le téléphone l'a reçue. Ouverte : l'invité l'a consultée. Annoncée : il a répondu « Je viens ». Honorée : la maison l'a accueilli et a scanné son pass. Rien n'est estimé : chaque chiffre est un fait enregistré.</p>
+      <div class="stack gap no-print"><button class="btn" id="print" type="button">Imprimer ou enregistrer en PDF</button></div>
+    </section>
+
+    <footer class="foot"><span>KLEIS</span><span id="b-date">Bilan de campagne</span></footer>
+  </main>
+  <script type="module" src="assets/bilan.js"></script>
+</body>
+</html>
