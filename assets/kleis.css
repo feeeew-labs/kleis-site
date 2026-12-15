@@ -164,3 +164,13 @@ dialog h2 { font-weight: 200; font-size: 1.7rem; }
 .dress-preview canvas { display: block; width: 210px; height: auto; border-radius: 10px; box-shadow: 0 12px 32px rgba(14, 14, 12, 0.16); }
 .dress-preview figcaption { margin-top: 0.7rem; }
 @media (max-width: 640px) { .dress { grid-template-columns: 1fr; } }
+.zone-map { height: 320px; border: 1px solid var(--ink); background: var(--ivory); margin: 0.4rem 0 0.8rem; }
+.zone-map .leaflet-tile-pane { filter: grayscale(1) contrast(1.04) brightness(1.04); }
+.zone-map .leaflet-container, .zone-map { font-family: inherit; cursor: crosshair; }
+.zone-map .leaflet-control-attribution { font-size: 0.62rem; background: rgba(253, 252, 249, 0.8); }
+.zone-map .leaflet-bar a { border-radius: 0; color: var(--ink); }
+.map-tools { display: flex; flex-wrap: wrap; gap: 0.5rem 1.4rem; align-items: center; font-size: 0.85rem; color: var(--mute); margin-bottom: 0.6rem; }
+.map-tools input[type="number"] { width: 4.6rem; border: 0; border-bottom: 1px solid var(--ink); background: transparent; font: inherit; color: var(--ink); padding: 0.1rem 0.2rem; text-align: right; }
+.map-tools input[type="checkbox"] { accent-color: var(--ink); margin-right: 0.3rem; }
+.zone-detail { margin: 0 0 1.3rem; }
+.zone-detail summary { cursor: pointer; font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--mute); margin-bottom: 0.8rem; }

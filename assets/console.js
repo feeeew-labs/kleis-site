@@ -5,6 +5,7 @@
 //   palace  : ses membres et ses rencontres, en lecture
 import { $, call, cfg, clock, longDate, mountBrand, show } from "./kleis.js";
 import { artworkFiles, bannerFile, drawPreview, loadImage, logoFiles, readImage } from "./habillage.js";
+import { createZoneMap } from "./carte.js";
 
 mountBrand();
 
@@ -340,10 +341,64 @@ function zoneRow(zone = {}) {
     field("Latitude", { name: "zone_lat", value: zone.latitude ?? "", inputmode: "decimal" }),
     field("Longitude", { name: "zone_lng", value: zone.longitude ?? "", inputmode: "decimal" }),
     field("Rayon (m)", { name: "zone_radius", value: zone.radius_m ?? 100, type: "number", min: 10, max: 2000 }),
-    h("button", { class: "link", type: "button", onclick: () => row.remove() }, "Retirer"),
+    h("button", { class: "link", type: "button", onclick: () => (row.remove(), zoneMap?.draw()) }, "Retirer"),
   );
+  row.addEventListener("input", () => zoneMap?.draw());
   return row;
 }
+
+// ---------- La carte des zones
+
+const MAX_ZONES = 10;
+/** Les zones saisies qui tiennent debout, dans l'ordre : ce que la carte dessine. */
+function drawnZones() {
+  const number = (input) => Number(String(input.value).trim().replace(",", "."));
+  return [...$("#zones").children]
+    .map((row) => {
+      const [, lat, lng, radius] = row.querySelectorAll("input");
+      return { latitude: number(lat), longitude: number(lng), radius_m: number(radius), filled: lat.value.trim() !== "" && lng.value.trim() !== "" };
+    })
+    .filter((z) => z.filled && Math.abs(z.latitude) <= 90 && Math.abs(z.longitude) <= 180 && z.radius_m > 0);
+}
+const ZONE_HELP = $("#zone-note").textContent;
+const zoneMap = createZoneMap($("#zone-map"), {
+  getZones: drawnZones,
+  addZone: (zone) => {
+    const label = form.place_name.value.trim() || "Zone";
+    $("#zones").append(zoneRow({ ...zone, name: `${label} ${$("#zones").children.length + 1}` }));
+    $("#zone-note").textContent = ZONE_HELP;
+  },
+  radius: () => Math.min(500, Math.max(25, Number($("#zone-radius").value) || 150)),
+  tracing: () => $("#trace").checked,
+  max: MAX_ZONES,
+  onFull: () => {
+    $("#zone-note").textContent = "Dix zones : c'est ce qu'un pass peut surveiller. Agrandissez le rayon pour couvrir plus long avec moins de zones.";
+  },
+});
+if (!zoneMap) $("#zone-map").hidden = $(".map-tools").hidden = true;
+$("#zone-undo").addEventListener("click", () => {
+  $("#zones").lastElementChild?.remove();
+  $("#zone-note").textContent = ZONE_HELP;
+  zoneMap?.draw();
+});
+$("#zone-clear").addEventListener("click", () => {
+  $("#zones").replaceChildren();
+  $("#zone-note").textContent = ZONE_HELP;
+  zoneMap?.draw();
+});
+
+const SIGNAL_NOTES = {
+  notification: "L'invité reçoit une notification à l'émission et l'efface quand il veut. Rien d'autre ne s'affiche sur son téléphone.",
+  approche: "Aucune notification. Le pass se montre sur l'écran verrouillé quand l'invité entre dans une zone, et s'en retire quand il en sort ou que l'invitation prend fin. L'invité ne peut pas l'écarter tant qu'il est dans la zone.",
+  les_deux: "Une notification à l'émission, plus la carte Wallet tant que l'invité est dans une zone.",
+};
+function showSignal() {
+  $("#signal-note").textContent = SIGNAL_NOTES[form.signal.value] ?? "";
+  const zoned = form.signal.value !== "notification";
+  $("#zone-block").hidden = !zoned;
+  if (zoned) requestAnimationFrame(() => (zoneMap?.resize(), zoneMap?.draw({ fit: true })));
+}
+form.signal.addEventListener("change", showSignal);
 
 function preview() {
   const text = form.message.value;
@@ -468,6 +523,8 @@ function choosePlace(feature) {
   } else {
     $("#place-note").textContent = `Point trouvé (${lat.toFixed(5)}, ${lng.toFixed(5)}). Les zones existantes ne sont pas modifiées.`;
   }
+  zoneMap?.focus(lat, lng);
+  zoneMap?.draw();
 }
 $("#cancel").addEventListener("click", () => dialog.close());
 $("#new").addEventListener("click", () => openEditor(null));
@@ -499,7 +556,7 @@ function openEditor(campaign) {
     for (const key of ["name", "maison_id", "destination_id", "secteur", "season", "offer", "message", "date_from", "date_to"]) {
       form[key].value = campaign[key] ?? "";
     }
-    form.discreet.checked = Boolean(campaign.discreet);
+    form.signal.value = campaign.signal ?? "notification";
     form.place_name.value = campaign.place_name ?? "";
     form.place_address.value = campaign.place_address ?? "";
     form.place_lat.value = campaign.place_lat ?? "";
@@ -518,7 +575,12 @@ function openEditor(campaign) {
   dress = { banner: null, fresh: false, logo: null };
   $("#banner-file").value = $("#logo-file").value = "";
   $("#banner-remove").hidden = !campaign?.banner_path;
+  $("#trace").checked = false;
+  $("#zone-note").textContent = ZONE_HELP;
   dialog.showModal();
+  showSignal();
+  // Sans zone, la carte s'ouvre sur le lieu de l'expérience s'il est connu.
+  if (!drawnZones().length && form.place_lat.value !== "") zoneMap?.focus(Number(form.place_lat.value), Number(form.place_lng.value), 15);
   showMaisonLogo();
   if (campaign?.banner_path) {
     loadImage(publicUrl(campaign.banner_path)).then((image) => {
@@ -584,7 +646,7 @@ form.addEventListener("submit", async (event) => {
     message: form.message.value.trim(),
     date_from: form.date_from.value,
     date_to: form.date_to.value,
-    discreet: form.discreet.checked,
+    signal: form.signal.value,
     place_name: form.place_name.value.trim() || null,
     place_address: form.place_address.value.trim() || null,
     place_lat: form.place_lat.value === "" ? null : Number(form.place_lat.value),
