@@ -59,9 +59,30 @@ function open() {
   return scan();
 }
 
+/** Qui a annoncé sa venue : la maison accueille par le nom. Silencieux si la liste ne peut pas être lue. */
+async function expected() {
+  if (!poste || !pin) return;
+  const { data } = await call("redeem", { method: "POST", body: { scanner: poste, pin, attendus: true } });
+  const guests = data.ok ? data.guests ?? [] : [];
+  $("#expected").hidden = !guests.length;
+  $("#expected-list").replaceChildren(
+    ...guests.map((g) => {
+      const item = document.createElement("li");
+      const name = document.createElement("b");
+      name.textContent = [g.firstName, g.lastName].filter(Boolean).join(" ");
+      const detail = document.createElement("span");
+      detail.textContent = [g.experience, g.party === 2 ? "pour deux" : null].filter(Boolean).join(" · ");
+      item.append(name, detail);
+      return item;
+    }),
+  );
+}
+setInterval(() => !document.hidden && !busy && expected(), 60_000);
+
 async function scan() {
   busy = false;
   show("scan");
+  expected();
   $("#scan-error").textContent = "";
   try {
     scanner ??= new QrScanner($("#video"), (result) => read(result.data), {
@@ -98,7 +119,7 @@ async function read(text) {
 function verdict(ok, reason, data = {}) {
   $("#verdict").className = `verdict ${ok ? "yes" : "no"}`;
   $("#verdict-kicker").textContent = ok ? "Rencontre honorée" : "Scan refusé";
-  $("#verdict-who").textContent = ok ? [data.firstName, data.lastName].filter(Boolean).join(" ") : "";
+  $("#verdict-who").textContent = ok ? [data.firstName, data.lastName].filter(Boolean).join(" ") + (data.party === 2 ? " · deux personnes" : "") : "";
   $("#verdict-who").hidden = !ok;
   $("#verdict-text").textContent = ok
     ? data.offer ? `À remettre : ${data.offer}` : ""

@@ -31,5 +31,26 @@ if (status !== 200 || !data.ok) {
     $("#route").href = `https://maps.apple.com/?daddr=${encodeURIComponent(target)}`;
     $("#route").hidden = false;
   }
+  $("#party-row").hidden = data.party !== 2;
+
+  // « Je viens » : la maison sait qui elle attend, et accueille par le nom. L'invité peut se raviser.
+  let coming = Boolean(data.coming);
+  const paint = (trouble = false) => {
+    $("#coming").textContent = coming ? "Je ne viens plus" : "Je viens";
+    $("#coming").classList.toggle("ghost", coming);
+    $("#coming-note").textContent = trouble
+      ? "Votre réponse n'a pas pu être transmise. Réessayez dans un instant."
+      : coming
+        ? `${data.maison ?? "La maison"} vous attend${data.party === 2 ? ", vous et la personne de votre choix" : ""}.`
+        : "La maison sera prévenue de votre venue, à votre nom.";
+  };
+  $("#coming").addEventListener("click", async () => {
+    $("#coming").disabled = true;
+    const answer = await call("action", { method: "POST", body: { t: token, coming: !coming } });
+    $("#coming").disabled = false;
+    if (answer.status === 200 && answer.data.ok) coming = answer.data.coming;
+    paint(!(answer.status === 200 && answer.data.ok));
+  });
+  paint();
   show("invitation");
 }

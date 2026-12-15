@@ -174,3 +174,16 @@ dialog h2 { font-weight: 200; font-size: 1.7rem; }
 .map-tools input[type="checkbox"] { accent-color: var(--ink); margin-right: 0.3rem; }
 .zone-detail { margin: 0 0 1.3rem; }
 .zone-detail summary { cursor: pointer; font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--mute); margin-bottom: 0.8rem; }
+.expected ul { list-style: none; margin: 0.6rem 0 0; padding: 0; }
+.expected li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.7rem 0; border-bottom: 1px solid var(--line); }
+.expected li b { font-weight: 400; }
+.expected li span { color: var(--mute); font-size: 0.85rem; text-align: right; }
+a.btn { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+.bilan .funnel { grid-template-columns: repeat(5, 1fr); margin-top: 2.4rem; }
+.bilan h1 { max-width: 22ch; }
+@media print {
+  @page { margin: 16mm; }
+  body { background: #fff; }
+  .no-print { display: none !important; }
+  .page { min-height: auto; padding: 0; }
+}

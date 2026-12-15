@@ -37,7 +37,7 @@ const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
 let sb = null;
 let role = null;
 let editing = null;
-let state = { campaigns: [], funnel: new Map(), palaces: [], hosts: [], scanners: [], maisons: [], destinations: [] };
+let state = { campaigns: [], funnel: new Map(), palaces: [], hosts: [], scanners: [], maisons: [], destinations: [], concierge: [] };
 
 // ---------- Connexion
 
@@ -78,7 +78,8 @@ $("#logout").addEventListener("click", async () => {
 
 async function load() {
   const admin = role === "admin";
-  const [funnel, campaigns, palaces, hosts, scanners, maisons, destinations] = await Promise.all([
+  const concierge = admin || role === "palace";
+  const [funnel, campaigns, palaces, hosts, scanners, maisons, destinations, received] = await Promise.all([
     sb.from("campaign_funnel").select("*"),
     sb.from("campaigns").select("*, maisons(name, logo_path), destinations(name), campaign_slots(*), zones(*)").order("created_at"),
     sb.from("palace_summary").select("*").order("name"),
@@ -86,6 +87,7 @@ async function load() {
     admin ? sb.from("scanners").select("id, label, active, maisons(name)").order("created_at") : { data: [] },
     sb.from("maisons").select("id, name, secteur, logo_path").order("name"),
     sb.from("destinations").select("id, name").order("name"),
+    concierge ? sb.rpc("kleis_conciergerie") : { data: [] },
   ]);
   const failed = [funnel, campaigns, palaces, hosts, scanners, maisons, destinations].find((r) => r.error);
   notice(failed ? `Les données n'ont pas pu être lues : ${failed.error.message}` : "");
@@ -98,7 +100,10 @@ async function load() {
     scanners: scanners.data ?? [],
     maisons: maisons.data ?? [],
     destinations: destinations.data ?? [],
+    concierge: received.data ?? [],
   };
+  $("#concierge-section").hidden = !concierge;
+  if (concierge) renderConcierge();
   $("#new").hidden = !admin;
   $("#scanners-section").hidden = !admin;
   renderCampaigns();
@@ -123,7 +128,7 @@ function slotText(slot) {
 function renderCampaigns() {
   const admin = role === "admin";
   const cards = state.campaigns.map((c) => {
-    const f = state.funnel.get(c.id) ?? { emises: 0, remises: 0, ouvertes: 0, honorees: 0 };
+    const f = state.funnel.get(c.id) ?? { emises: 0, remises: 0, ouvertes: 0, honorees: 0, annoncees: 0 };
     const step = (count, label, hint) => {
       const el = h("div", {}, h("b", {}, String(count)), h("span", {}, label), h("i", {}, hint));
       el.style.setProperty("--w", f.emises > 0 ? `${Math.round((count / f.emises) * 100)}%` : "0%");
@@ -135,6 +140,8 @@ function renderCampaigns() {
       ...(c.campaign_slots ?? []).map(slotText),
       plural((c.zones ?? []).length, "zone", "zones"),
       stock,
+      c.party === 2 ? "pour deux" : null,
+      Number(f.annoncees) > 0 ? plural(Number(f.annoncees), "venue annoncée", "venues annoncées") : null,
     ].filter(Boolean);
 
     return h(
@@ -158,15 +165,16 @@ function renderCampaigns() {
         step(f.honorees, "Honorées", rate(f.honorees, f.emises)),
       ),
       h("p", { class: "meta" }, meta.join(" · ")),
-      admin &&
-        h(
-          "div",
-          { class: "actions" },
-          c.status !== "ended" && h("button", { class: "btn small", type: "button", onclick: () => trigger(c) }, "Déclencher maintenant"),
+      h(
+        "div",
+        { class: "actions" },
+        admin && c.status !== "ended" && h("button", { class: "btn small", type: "button", onclick: () => trigger(c) }, "Déclencher maintenant"),
+        admin &&
           c.status !== "ended" &&
-            h("button", { class: "btn small ghost", type: "button", onclick: () => toggle(c) }, c.status === "active" ? "Mettre en pause" : "Activer"),
-          h("button", { class: "btn small ghost", type: "button", onclick: () => openEditor(c) }, "Modifier"),
-        ),
+          h("button", { class: "btn small ghost", type: "button", onclick: () => toggle(c) }, c.status === "active" ? "Mettre en pause" : "Activer"),
+        admin && h("button", { class: "btn small ghost", type: "button", onclick: () => openEditor(c) }, "Modifier"),
+        h("a", { class: "btn small ghost", href: `bilan.html?c=${c.id}`, target: "_blank", rel: "noopener" }, "Bilan"),
+      ),
     );
   });
   $("#campaigns").replaceChildren(...(cards.length ? cards : [h("p", { class: "empty" }, "Aucune campagne à afficher.")]));
@@ -312,6 +320,21 @@ function renderPalaces() {
       : []),
   ]);
   $("#palaces").replaceChildren(table(head, rows));
+}
+
+const RECEIVED = { emise: "Envoyée", remise: "Reçue", ouverte: "Ouverte", honoree: "Honorée", expiree: "Refermée" };
+/** La conciergerie : qui a reçu quoi. Le concierge peut en parler à son hôte ; il ne voit aucun chiffre. */
+function renderConcierge() {
+  const admin = role === "admin";
+  const head = [["Hôte"], ...(admin ? [["Maison d'accueil"]] : []), ["Invitation"], ["État"], ["Reçue le"]];
+  const rows = state.concierge.map((r) => [
+    [r.first_name, r.last_name].filter(Boolean).join(" "),
+    ...(admin ? [r.palace] : []),
+    `${r.maison} · ${r.experience}`,
+    (RECEIVED[r.status] ?? r.status) + (r.coming && r.status !== "honoree" && r.status !== "expiree" ? ", venue annoncée" : ""),
+    `${longDate(r.sent_at)}, ${clock(r.sent_at)}`,
+  ]);
+  $("#concierge").replaceChildren(rows.length ? table(head, rows) : h("p", { class: "empty" }, "Aucune invitation reçue pour l'instant."));
 }
 
 function renderScanners() {
@@ -557,6 +580,7 @@ function openEditor(campaign) {
       form[key].value = campaign[key] ?? "";
     }
     form.signal.value = campaign.signal ?? "notification";
+    form.party.checked = campaign.party === 2;
     form.place_name.value = campaign.place_name ?? "";
     form.place_address.value = campaign.place_address ?? "";
     form.place_lat.value = campaign.place_lat ?? "";
@@ -647,6 +671,7 @@ form.addEventListener("submit", async (event) => {
     date_from: form.date_from.value,
     date_to: form.date_to.value,
     signal: form.signal.value,
+    party: form.party.checked ? 2 : 1,
     place_name: form.place_name.value.trim() || null,
     place_address: form.place_address.value.trim() || null,
     place_lat: form.place_lat.value === "" ? null : Number(form.place_lat.value),
